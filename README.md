@@ -43,7 +43,7 @@ Set three environment variables, or put them in a file named `.env` in the proje
 ```
 ALPHA_VANTAGE_KEY=your_alpha_vantage_key
 GEMINI_API_KEY=your_gemini_key
-GEMINI_MODEL=gemini-3.8-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 `.env` is listed in `.gitignore`. Never commit your keys. Model names change over time, so check [Google's model list](https://ai.google.dev/gemini-api/docs/models) if the one above stops working.
@@ -83,7 +83,7 @@ Each run overwrites these files in the current folder:
 - Prices are labelled as USD. Symbols listed in other currencies are not converted.
 - The market type matters: `stock BTC` returns a listed fund with the ticker BTC, not Bitcoin.
 - Language models can make mistakes. The final Python check covers prices, percentages and decimal numbers, but not dates, whole numbers without a `$` or `%`, or the reasoning. It can also flag a correct figure that is not in the source data.
-- Free API tiers have request limits, so a run can fail until the limit resets.
+- Free API tiers have request limits, and Gemini can be overloaded at busy times, so a run can be slow or fail. Try again later or set a different `GEMINI_MODEL`.
 - The sample files in `assets/` came from an earlier single-prompt version of this project, not from the five-agent workflow.
 
 This project is for learning and is not financial advice.

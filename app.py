@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import logging
 import os
 import re
 import sys
@@ -30,6 +31,9 @@ REQUIRED_ENV = ("ALPHA_VANTAGE_KEY", "GEMINI_API_KEY", "GEMINI_MODEL")
 MAX_DAYS = 100  # the free Alpha Vantage tier returns the latest 100 stock days
 
 console = Console()
+
+# Hide CrewAI's repeated notes about approximate token counts.
+logging.getLogger("crewai.llms.base_llm").setLevel(logging.ERROR)
 
 
 def load_settings():
@@ -90,6 +94,8 @@ def build_source_data(df, symbol, market_type):
     close = df["close"]
     returns = close.pct_change().dropna() * 100
     drawdown = (close / close.cummax() - 1) * 100
+    trough_day = drawdown.idxmin()
+    peak_day = close.loc[:trough_day].idxmax()
 
     def r(value):
         # Keep more decimals for assets worth less than a dollar.
@@ -118,7 +124,12 @@ def build_source_data(df, symbol, market_type):
         "daily_volatility_percent": round(float(returns.std()), 2) if len(returns) > 1 else None,
         "best_day_percent": round(float(returns.max()), 2),
         "worst_day_percent": round(float(returns.min()), 2),
+        # The largest fall from a peak to a later low, with where it began and ended.
         "max_drawdown_percent": round(float(drawdown.min()), 2),
+        "max_drawdown_peak_close": r(close[peak_day]),
+        "max_drawdown_peak_date": str(peak_day.date()),
+        "max_drawdown_trough_close": r(close[trough_day]),
+        "max_drawdown_trough_date": str(trough_day.date()),
         "last_10_closes": {str(d.date()): r(v) for d, v in close.tail(10).items()},
     }
 
@@ -215,7 +226,8 @@ def build_crew(llm, source):
         description=(
             "Check every number, date and claim in the draft report against the source "
             "data below. Correct anything that does not match and remove anything the "
-            "source data does not support. Keep the five headings, then add a final "
+            "source data does not support. If a mistake appears in more than one section, "
+            "fix it in all of them. Keep the five headings, then add a final "
             "level-2 heading 'Reviewer Notes' that lists what you corrected, or says that "
             f"no corrections were needed. {rules}\n\n{data}"
         ),
